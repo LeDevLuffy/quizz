@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <style>
+    #toast {
+      visibility: hidden;
+      min-width: 200px;
+      background-color: #2196F3;
+      color: #fff;
+      text-align: center;
+      border-radius: 4px;
+      padding: 10px;
+      position: fixed;
+      z-index: 1000;
+      left: 50%;
+      bottom: 30px;
+      transform: translateX(-50%);
+      font-size: 16px;
+    }
+    #toast.show {
+      visibility: visible;
+      animation: fadein 0.5s, fadeout 0.5s 2s;
+    }
+    @keyframes fadein { from { bottom: 20px; opacity: 0; } to { bottom: 30px; opacity: 1; } }
+    @keyframes fadeout { from { bottom: 30px; opacity: 1; } to { bottom: 20px; opacity: 0; } }
+  </style>
+</head>
+<body>
+  <h1>Admin Panel</h1>
+
+  <div class="card">
+    <h2>Send Question</h2>
+    <input type="text" id="question" placeholder="Enter your question">
+    <br>
+    <input type="text" id="answers" placeholder="Option A, Option B, Option C">
+    <br>
+    <button onclick="sendQuestion()">Send</button>
+  </div>
+
+  <div class="card">
+    <h2>Users Joined</h2>
+    <div id="userList">No users yet</div>
+  </div>
+
+  <div class="card">
+    <h2>Results (Ranking)</h2>
+    <div id="results">No answers yet</div>
+  </div>
+
+  <div id="toast">Action successful!</div>
+
+  <script>
+    const socket = io();
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.innerText = message;
+      toast.className = "show";
+      setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2500);
+    }
+
+    function sendQuestion() {
+      const q = document.getElementById('question').value;
+      const ans = document.getElementById('answers').value
+                  .split(',')
+                  .map(a => a.trim())
+                  .filter(a => a.length > 0);
+      socket.emit('question', { question: q, answers: ans });
+      showToast("Question sent!");
+    }
+
+    // Liste utilisateurs
+    socket.on('updateUsers', data => {
+      const userDiv = document.getElementById('userList');
+      if(data.length === 0){
+        userDiv.innerHTML = "No users yet";
+        return;
+      }
+      userDiv.innerHTML = data.join('<br>');
+    });
+
+    // Résultats + classement
+    socket.on('updateResults', data => {
+      const resDiv = document.getElementById('results');
+      if(Object.keys(data).length === 0){
+        resDiv.innerHTML = "No answers yet";
+        return;
+      }
+      // Construire classement
+      resDiv.innerHTML = '';
+      Object.entries(data).forEach(([user, payload]) => {
+        resDiv.innerHTML += `<b>${user}</b> → "${payload.answer}" (Q: ${payload.question})<br>`;
+      });
+    });
+  </script>
+</body>
+</html>
